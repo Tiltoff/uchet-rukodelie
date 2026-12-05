@@ -1,5 +1,5 @@
 import { parseBookFile, serializeBook } from "./bookfile.js";
-import { deleteOrder, deleteProduct, loadBook, replaceBook, saveClient, saveOrder, saveProduct } from "./db.js";
+import { deleteFair, deleteOrder, deleteProduct, loadBook, replaceBook, saveClient, saveFair, saveOrder, saveProduct } from "./db.js";
 import {
   computeTotals,
   currentMonth,
@@ -31,6 +31,7 @@ const state = {
   prefillName: "",
   clientOrigin: "clients",
   clientId: null,
+  fairId: null,
   flash: null,
   dialog: null,
   loadError: "",
@@ -90,7 +91,7 @@ function nav(current) {
     return `<button type="button" data-action="nav" data-view="${view}"${here}>${label}</button>`;
   };
   const bookHere = current === "book" ? ' aria-current="page"' : "";
-  return `<nav class="nav">${item("orders", "Заказы")}${item("products", "Товары")}${item("clients", "Клиенты")}<button type="button" data-action="nav" data-view="book" aria-label="Книга"${bookHere}>${bookIcon()}</button></nav>`;
+  return `<nav class="nav">${item("orders", "Заказы")}${item("products", "Товары")}${item("clients", "Клиенты")}${item("fair", "Ярмарка")}<button type="button" data-action="nav" data-view="book" aria-label="Книга"${bookHere}>${bookIcon()}</button></nav>`;
 }
 
 function dockStack(formId, back) {
@@ -121,10 +122,14 @@ function dock(current) {
   if (state.view === "client") {
     return `<div class="dock"><button type="button" class="primary" data-action="nav" data-view="clients">К клиентам</button></div>`;
   }
+  if (state.view === "fair-item") {
+    return dockStack("fair-form", `<button type="button" class="ghost" data-action="nav" data-view="fair">К ярмарке</button>`);
+  }
   const create = {
     orders: ["new-order", "Новый заказ"],
     products: ["new-product", "Новый товар"],
     clients: ["new-client", "Новый клиент"],
+    fair: ["new-fair", "Новая запись"],
   }[state.view];
   if (create) {
     return `<div class="dock dock-stack">
@@ -150,7 +155,7 @@ function dialogHtml() {
 }
 
 function shell(title, body, current) {
-  const tall = ["orders", "order", "products", "product", "clients", "new-client"].includes(state.view) ? " shell-tall" : "";
+  const tall = ["orders", "order", "products", "product", "clients", "new-client", "fair", "fair-item"].includes(state.view) ? " shell-tall" : "";
   app.innerHTML = `<div class="shell${tall}">
     <header class="top"><h1 class="brand">${esc(title)}</h1></header>
     ${flashHtml()}
@@ -411,6 +416,46 @@ function renderClient() {
   );
 }
 
+function fairTotal(items) {
+  const kopecks = items.reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
+  return kopecks / 100;
+}
+
+function renderFair() {
+  const items = [...(state.book.fair || [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const rows = items.length
+    ? `<div class="list">${items
+        .map(
+          (item) => `<button type="button" class="list-btn fair-row" data-action="open-fair" data-id="${esc(item.id)}">
+            <b>${esc(item.name)}</b>
+            <span class="sum">${esc(formatMoney(item.amount))}</span>
+          </button>`,
+        )
+        .join("")}</div>`
+    : `<p class="empty">Пока ничего не записано.</p>`;
+  shell(
+    "Ярмарка",
+    `<section class="ledger">
+      <div class="figure fair-total"><span>Накоплено</span><strong>${esc(formatMoney(fairTotal(items)))}</strong></div>
+    </section>
+    ${rows}`,
+    "fair",
+  );
+}
+
+function renderFairForm() {
+  const item = state.fairId ? (state.book.fair || []).find((entry) => entry.id === state.fairId) : null;
+  shell(
+    item ? "Запись" : "Новая запись",
+    `<form class="form" id="fair-form" data-form="fair">
+      <label>Товар<input name="name" value="${esc(item?.name || "")}" placeholder="Название с ярмарки" autocomplete="off" required></label>
+      <label>Сумма<input name="amount" inputmode="decimal" value="${item ? esc(moneyInput(item.amount)) : ""}" required></label>
+      ${item ? `<button class="danger" type="button" data-action="delete-fair" data-id="${esc(item.id)}">Удалить запись</button>` : ""}
+    </form>`,
+    "fair",
+  );
+}
+
 function renderBook() {
   shell(
     "Книга",
@@ -419,8 +464,9 @@ function renderBook() {
         <div><strong>${state.book.clients.length}</strong><span>клиентов</span></div>
         <div><strong>${state.book.products.length}</strong><span>товаров</span></div>
         <div><strong>${state.book.orders.length}</strong><span>заказов</span></div>
+        <div><strong>${(state.book.fair || []).length}</strong><span>ярмарка</span></div>
       </div>
-      <p>Файл — это вся книга: клиенты, товары, заказы и уже посчитанные суммы. Отправьте его себе в сообщение. С нового телефона или после смены ссылки загрузите этот же файл обратно.</p>
+      <p>Файл — это вся книга: клиенты, товары, заказы, ярмарка и уже посчитанные суммы. Отправьте его себе в сообщение. С нового телефона или после смены ссылки загрузите этот же файл обратно.</p>
       <button type="button" class="primary" data-action="export">Выгрузить файл</button>
       <button type="button" class="danger" data-action="pick-file">Загрузить файл</button>
       <input data-file type="file" accept="application/json,.json" hidden>
@@ -444,6 +490,8 @@ function render() {
   else if (state.view === "clients") renderClients();
   else if (state.view === "client") renderClient();
   else if (state.view === "new-client") renderNewClient();
+  else if (state.view === "fair") renderFair();
+  else if (state.view === "fair-item") renderFairForm();
   else if (state.view === "book") renderBook();
   else renderOrders();
   if (state.view === "order" && (state.restoreSheet || state.restoreDraft)) {
@@ -566,6 +614,15 @@ async function submitClient(form) {
   await refresh("clients");
 }
 
+async function submitFair(form) {
+  const amount = roundMoney(form.amount.value);
+  if (amount == null) throw new Error("Проверьте сумму");
+  await saveFair({ id: state.fairId, name: form.name.value, amount });
+  state.fairId = null;
+  state.flash = { kind: "ok", text: "Запись сохранена" };
+  await refresh("fair");
+}
+
 async function submitProduct(form) {
   const price = roundMoney(form.price.value);
   const trackStock = form.trackStock.checked;
@@ -637,6 +694,7 @@ app.addEventListener("click", (event) => {
     state.clientOrigin = "clients";
     state.prefillName = "";
     if (state.view !== "client") state.clientId = null;
+    if (state.view !== "fair-item") state.fairId = null;
     state.flash = null;
     render();
   } else if (action === "period") {
@@ -679,6 +737,29 @@ app.addEventListener("click", (event) => {
   } else if (action === "create-client") {
     state.clientOrigin = "order";
     leaveOrderFor(target.closest("form"), "new-client");
+  } else if (action === "new-fair") {
+    state.view = "fair-item";
+    state.fairId = null;
+    state.flash = null;
+    render();
+  } else if (action === "open-fair") {
+    state.view = "fair-item";
+    state.fairId = target.dataset.id;
+    state.flash = null;
+    render();
+  } else if (action === "delete-fair") {
+    state.dialog = {
+      title: "Удалить запись",
+      text: "Запись исчезнет из ярмарки. Заказы и товары не изменятся.",
+      confirm: "Удалить",
+      run: async () => {
+        await deleteFair(target.dataset.id);
+        state.fairId = null;
+        state.flash = { kind: "ok", text: "Запись удалена" };
+        await refresh("fair");
+      },
+    };
+    render();
   } else if (action === "new-client") {
     state.view = "new-client";
     state.clientOrigin = "clients";
@@ -812,11 +893,12 @@ app.addEventListener("change", (event) => {
 app.addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
-  const task = form.dataset.form === "order" ? submitOrder(form) : form.dataset.form === "client" ? submitClient(form) : submitProduct(form);
+  const tasks = { order: submitOrder, client: submitClient, fair: submitFair, product: submitProduct };
+  const task = (tasks[form.dataset.form] || submitProduct)(form);
   task.catch(showError);
 });
 
-const APP_VERSION = "10";
+const APP_VERSION = "11";
 
 function trackKeyboard() {
   const viewport = window.visualViewport;

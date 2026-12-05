@@ -75,6 +75,24 @@ test("файл хранит посчитанные суммы как есть", 
   assert.equal(loaded.orders[0].profit, 2600);
   assert.equal(loaded.orders[0].itemTotal, 3000);
   assert.equal(loaded.products[0].stock, 7);
+  assert.deepEqual(loaded.fair, []);
+});
+
+test("ярмарка хранится отдельно и старый файл без неё открывается", () => {
+  const book = {
+    clients: [],
+    products: [],
+    orders: [],
+    fair: [{ id: "f1", name: "Шоппер", amount: 1500.5, updatedAt: "2026-12-05T10:00:00.000Z" }],
+  };
+  const loaded = parseBookFile(serializeBook(book));
+  assert.equal(loaded.fair[0].name, "Шоппер");
+  assert.equal(loaded.fair[0].amount, 1500.5);
+  const oldFile = serializeBook({ clients: [], products: [], orders: [] });
+  const withoutFair = JSON.parse(oldFile);
+  delete withoutFair.fair;
+  const legacy = parseBookFile(JSON.stringify(withoutFair));
+  assert.deepEqual(legacy.fair, []);
 });
 
 test("чужой файл не принимается", () => {

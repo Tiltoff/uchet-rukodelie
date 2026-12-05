@@ -80,6 +80,22 @@ function cleanOrder(order) {
   };
 }
 
+function cleanFair(item) {
+  if (!item || typeof item.id !== "string" || !item.id) {
+    throw new Error("В файле есть запись ярмарки без номера");
+  }
+  const name = text(item.name).trim();
+  if (!name) throw new Error("В файле есть запись ярмарки без названия");
+  const amount = Number(item.amount);
+  if (!Number.isFinite(amount) || amount < 0) throw new Error(`Проверьте сумму «${name}»`);
+  return {
+    id: item.id,
+    name,
+    amount,
+    updatedAt: text(item.updatedAt),
+  };
+}
+
 function unique(list, label) {
   const seen = new Set();
   for (const item of list) {
@@ -97,6 +113,7 @@ export function serializeBook(book) {
       clients: book.clients,
       products: book.products,
       orders: book.orders,
+      fair: book.fair || [],
     },
     null,
     2,
@@ -115,11 +132,14 @@ export function parseBookFile(raw) {
   if (!Array.isArray(data.clients) || !Array.isArray(data.products) || !Array.isArray(data.orders)) {
     throw new Error("В файле не хватает книги");
   }
+  if (data.fair != null && !Array.isArray(data.fair)) throw new Error("В файле не хватает книги");
   const clients = data.clients.map(cleanClient);
   const products = data.products.map(cleanProduct);
   const orders = data.orders.map(cleanOrder);
+  const fair = Array.isArray(data.fair) ? data.fair.map(cleanFair) : [];
   unique(clients, "клиент");
   unique(products, "товар");
   unique(orders, "заказ");
-  return { clients, products, orders };
+  unique(fair, "запись ярмарки");
+  return { clients, products, orders, fair };
 }

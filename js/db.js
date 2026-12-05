@@ -1,7 +1,8 @@
 import { computeTotals, stockDeduction } from "./money.js";
 
 const DB_NAME = "rukodelie";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const STORES = ["clients", "products", "orders", "fair"];
 
 let dbPromise;
 
@@ -14,6 +15,7 @@ function openDb() {
         if (!db.objectStoreNames.contains("clients")) db.createObjectStore("clients", { keyPath: "id" });
         if (!db.objectStoreNames.contains("products")) db.createObjectStore("products", { keyPath: "id" });
         if (!db.objectStoreNames.contains("orders")) db.createObjectStore("orders", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("fair")) db.createObjectStore("fair", { keyPath: "id" });
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => {
@@ -29,19 +31,11 @@ function editBook(mutator) {
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
-        const tx = db.transaction(["clients", "products", "orders"], "readwrite");
-        const stores = {
-          clients: tx.objectStore("clients"),
-          products: tx.objectStore("products"),
-          orders: tx.objectStore("orders"),
-        };
-        const requests = {
-          clients: stores.clients.getAll(),
-          products: stores.products.getAll(),
-          orders: stores.orders.getAll(),
-        };
+        const tx = db.transaction(STORES, "readwrite");
+        const stores = Object.fromEntries(STORES.map((name) => [name, tx.objectStore(name)]));
+        const requests = Object.fromEntries(STORES.map((name) => [name, stores[name].getAll()]));
         const book = {};
-        let left = 3;
+        let left = STORES.length;
         let failed = false;
 
         const fail = (error) => {
@@ -55,7 +49,7 @@ function editBook(mutator) {
           }
         };
 
-        for (const key of ["clients", "products", "orders"]) {
+        for (const key of STORES) {
           requests[key].onsuccess = () => {
             book[key] = requests[key].result;
             left -= 1;
@@ -94,15 +88,11 @@ export function loadBook() {
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
-        const tx = db.transaction(["clients", "products", "orders"], "readonly");
-        const requests = {
-          clients: tx.objectStore("clients").getAll(),
-          products: tx.objectStore("products").getAll(),
-          orders: tx.objectStore("orders").getAll(),
-        };
+        const tx = db.transaction(STORES, "readonly");
+        const requests = Object.fromEntries(STORES.map((name) => [name, tx.objectStore(name).getAll()]));
         const book = {};
-        let left = 3;
-        for (const key of ["clients", "products", "orders"]) {
+        let left = STORES.length;
+        for (const key of STORES) {
           requests[key].onsuccess = () => {
             book[key] = requests[key].result;
             left -= 1;
@@ -275,13 +265,38 @@ export function deleteProduct(id) {
   });
 }
 
+export function saveFair(input) {
+  return editBook((stores, book) => {
+    const name = String(input.name ?? "").trim();
+    if (!name) throw new Error("Укажите название");
+    const amount = Number(input.amount);
+    if (!Number.isFinite(amount) || amount < 0) throw new Error("Проверьте сумму");
+    const prev = input.id ? book.fair.find((item) => item.id === input.id) : null;
+    if (input.id && !prev) throw new Error("Запись уже удалена");
+    stores.fair.put({
+      id: prev?.id || uid(),
+      name,
+      amount,
+      updatedAt: new Date().toISOString(),
+    });
+  });
+}
+
+export function deleteFair(id) {
+  return editBook((stores) => {
+    stores.fair.delete(id);
+  });
+}
+
 export function replaceBook(book) {
   return editBook((stores) => {
     stores.clients.clear();
     stores.products.clear();
     stores.orders.clear();
+    stores.fair.clear();
     for (const client of book.clients) stores.clients.put(client);
     for (const product of book.products) stores.products.put(product);
     for (const order of book.orders) stores.orders.put(order);
+    for (const item of book.fair || []) stores.fair.put(item);
   });
 }

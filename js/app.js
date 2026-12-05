@@ -156,9 +156,8 @@ function dialogHtml() {
 
 function shell(title, body, current) {
   const tall = ["orders", "order", "products", "product", "clients", "new-client", "fair", "fair-item"].includes(state.view) ? " shell-tall" : "";
-  const note = state.view === "fair" ? `<p class="fair-note">Для статистики внесите в заказы и очистите</p>` : "";
   app.innerHTML = `<div class="shell${tall}">
-    <header class="top${note ? " fair-top" : ""}"><h1 class="brand">${esc(title)}</h1>${note}</header>
+    <header class="top"><h1 class="brand">${esc(title)}</h1></header>
     ${flashHtml()}
     ${body}
     ${dock(current)}
@@ -904,7 +903,7 @@ app.addEventListener("submit", (event) => {
   task.catch(showError);
 });
 
-const APP_VERSION = "13";
+const APP_VERSION = "14";
 
 function trackKeyboard() {
   const viewport = window.visualViewport;

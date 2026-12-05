@@ -68,19 +68,6 @@ button {
   margin-bottom: 0.8rem;
 }
 
-.fair-top {
-  align-items: center;
-}
-
-.fair-note {
-  margin: 0;
-  max-width: 11rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.25;
-  text-align: right;
-}
-
 .brand {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;

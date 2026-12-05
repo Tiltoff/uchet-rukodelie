@@ -271,12 +271,15 @@ export function saveFair(input) {
     if (!name) throw new Error("Укажите название");
     const amount = Number(input.amount);
     if (!Number.isFinite(amount) || amount < 0) throw new Error("Проверьте сумму");
+    const quantity = input.quantity == null ? null : Number(input.quantity);
+    if (quantity != null && (!Number.isInteger(quantity) || quantity < 1)) throw new Error("Проверьте количество");
     const prev = input.id ? book.fair.find((item) => item.id === input.id) : null;
     if (input.id && !prev) throw new Error("Запись уже удалена");
     stores.fair.put({
       id: prev?.id || uid(),
       name,
       amount,
+      quantity,
       updatedAt: new Date().toISOString(),
     });
   });

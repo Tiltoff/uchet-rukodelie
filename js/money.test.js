@@ -83,11 +83,19 @@ test("ярмарка хранится отдельно и старый файл 
     clients: [],
     products: [],
     orders: [],
-    fair: [{ id: "f1", name: "Шоппер", amount: 1500.5, updatedAt: "2026-12-05T10:00:00.000Z" }],
+    fair: [
+      { id: "f1", name: "Шоппер", amount: 1500.5, quantity: 2, updatedAt: "2026-12-05T10:00:00.000Z" },
+      { id: "f2", name: "Брошь", amount: 300, updatedAt: "" },
+    ],
   };
   const loaded = parseBookFile(serializeBook(book));
   assert.equal(loaded.fair[0].name, "Шоппер");
   assert.equal(loaded.fair[0].amount, 1500.5);
+  assert.equal(loaded.fair[0].quantity, 2);
+  assert.equal(loaded.fair[1].quantity, null);
+  const bad = JSON.parse(serializeBook(book));
+  bad.fair[0].quantity = 0;
+  assert.throws(() => parseBookFile(JSON.stringify(bad)), /количество/);
   const oldFile = serializeBook({ clients: [], products: [], orders: [] });
   const withoutFair = JSON.parse(oldFile);
   delete withoutFair.fair;

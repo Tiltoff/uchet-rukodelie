@@ -88,10 +88,16 @@ function cleanFair(item) {
   if (!name) throw new Error("В файле есть запись ярмарки без названия");
   const amount = Number(item.amount);
   if (!Number.isFinite(amount) || amount < 0) throw new Error(`Проверьте сумму «${name}»`);
+  let quantity = null;
+  if (item.quantity != null && item.quantity !== "") {
+    quantity = Number(item.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1) throw new Error(`Проверьте количество «${name}»`);
+  }
   return {
     id: item.id,
     name,
     amount,
+    quantity,
     updatedAt: text(item.updatedAt),
   };
 }

@@ -1,4 +1,4 @@
-const CACHE = "uchet-v11";
+const CACHE = "uchet-v12";
 const FILES = [
   "./",
   "./index.html",

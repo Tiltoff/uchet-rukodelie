@@ -428,6 +428,7 @@ function renderFair() {
         .map(
           (item) => `<button type="button" class="list-btn fair-row" data-action="open-fair" data-id="${esc(item.id)}">
             <b>${esc(item.name)}</b>
+            ${item.quantity ? `<span class="meta">${item.quantity} шт.</span>` : ""}
             <span class="sum">${esc(formatMoney(item.amount))}</span>
           </button>`,
         )
@@ -449,6 +450,7 @@ function renderFairForm() {
     item ? "Запись" : "Новая запись",
     `<form class="form" id="fair-form" data-form="fair">
       <label>Товар<input name="name" value="${esc(item?.name || "")}" placeholder="Название с ярмарки" autocomplete="off" required></label>
+      <label>Количество<input name="quantity" inputmode="numeric" value="${item?.quantity ?? ""}" placeholder="Необязательно" autocomplete="off"></label>
       <label>Сумма<input name="amount" inputmode="decimal" value="${item ? esc(moneyInput(item.amount)) : ""}" required></label>
       ${item ? `<button class="danger" type="button" data-action="delete-fair" data-id="${esc(item.id)}">Удалить запись</button>` : ""}
     </form>`,
@@ -617,7 +619,10 @@ async function submitClient(form) {
 async function submitFair(form) {
   const amount = roundMoney(form.amount.value);
   if (amount == null) throw new Error("Проверьте сумму");
-  await saveFair({ id: state.fairId, name: form.name.value, amount });
+  const rawQuantity = form.quantity.value.trim();
+  const quantity = rawQuantity ? wholeQuantity(rawQuantity) : null;
+  if (rawQuantity && quantity == null) throw new Error("Проверьте количество");
+  await saveFair({ id: state.fairId, name: form.name.value, amount, quantity });
   state.fairId = null;
   state.flash = { kind: "ok", text: "Запись сохранена" };
   await refresh("fair");
@@ -898,7 +903,7 @@ app.addEventListener("submit", (event) => {
   task.catch(showError);
 });
 
-const APP_VERSION = "11";
+const APP_VERSION = "12";
 
 function trackKeyboard() {
   const viewport = window.visualViewport;
